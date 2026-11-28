@@ -1,6 +1,6 @@
 //! Lottie rendering backends: system `libtlottie` (the renderer of Telegram
-//! Desktop, `backend-tlottie`), the `tlottie` crate built into the binary
-//! (`backend-tlottie-bundled`) or `rlottie` (`backend-rlottie*`).
+//! Desktop, `backend-tlottie`) or the `tlottie` crate built into the binary
+//! (`backend-tlottie-bundled`).
 
 use std::io::Read;
 use std::time::Duration;
@@ -11,17 +11,10 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
-#[cfg(not(any(
-    feature = "backend-tlottie",
-    feature = "backend-tlottie-bundled",
-    feature = "backend-rlottie",
-    feature = "backend-rlottie-vendored",
-    feature = "backend-rlottie-vendored-telegram"
-)))]
-compile_error!("enable one of the backend-* features, see README.md");
+#[cfg(not(any(feature = "backend-tlottie", feature = "backend-tlottie-bundled")))]
+compile_error!("enable one of the features: backend-tlottie, backend-tlottie-bundled");
 
-// Features are additive, so if several are enabled the first one wins:
-// system tlottie, bundled tlottie, rlottie (system or vendored).
+// Features are additive: if both are enabled, the system library wins.
 #[cfg(feature = "backend-tlottie")]
 mod tlottie_system;
 #[cfg(feature = "backend-tlottie")]
@@ -31,25 +24,6 @@ pub use tlottie_system::Renderer;
 mod tlottie_bundled;
 #[cfg(all(feature = "backend-tlottie-bundled", not(feature = "backend-tlottie")))]
 pub use tlottie_bundled::Renderer;
-
-#[cfg(all(
-    any(
-        feature = "backend-rlottie",
-        feature = "backend-rlottie-vendored",
-        feature = "backend-rlottie-vendored-telegram"
-    ),
-    not(any(feature = "backend-tlottie", feature = "backend-tlottie-bundled"))
-))]
-mod rlottie;
-#[cfg(all(
-    any(
-        feature = "backend-rlottie",
-        feature = "backend-rlottie-vendored",
-        feature = "backend-rlottie-vendored-telegram"
-    ),
-    not(any(feature = "backend-tlottie", feature = "backend-tlottie-bundled"))
-))]
-pub use self::rlottie::Renderer;
 
 /// Parameters of a loaded animation.
 pub struct Info {

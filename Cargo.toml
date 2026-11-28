@@ -2,7 +2,7 @@
 name = "gtk-rlottie"
 version = "0.10.0"
 edition = "2021"
-description = "GTK widget that renders Lottie animations and Telegram stickers using rlottie"
+description = "GTK widget that renders Lottie animations and Telegram stickers using tlottie"
 license = "GPL-3.0-or-later"
 publish = false
 build = "build.rs"
@@ -14,18 +14,12 @@ default = ["backend-tlottie"]
 backend-tlottie = []
 # tlottie Rust crate linked statically (no system library)
 backend-tlottie-bundled = ["dep:tlottie"]
-# system librlottie (desktop-app/rlottie), found via pkg-config
-backend-rlottie = ["dep:rlottie"]
-# rlottie built from the sources downloaded at build time (Samsung / Telegram fork)
-backend-rlottie-vendored = ["dep:rlottie", "rlottie/vendor-samsung"]
-backend-rlottie-vendored-telegram = ["dep:rlottie", "rlottie/vendor-telegram"]
 
 [dependencies]
 async-channel = "2"
 flate2 = "1"
 gtk = { version = "0.10", package = "gtk4" }
 tlottie = { git = "https://github.com/dkaraush/tlottie", tag = "v1.0.6", default-features = false, features = ["cpu", "std"], optional = true }
-rlottie = { version = "0.5", default-features = false, optional = true }
 
 [build-dependencies]
 pkg-config = "0.3"
