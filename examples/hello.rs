@@ -1,5 +1,5 @@
 use gtk::prelude::*;
-use gtk_rlottie as rlt; // I suggest to rename this package in dependencies
+use gtk_tlottie as tlt;
 
 const APP_ID: &str = "com.github.yuraiz.RltHello";
 
@@ -13,7 +13,7 @@ fn build_ui(app: &gtk::Application) {
     // You can open either json or telegram stickers formats
     let hand_animation_path = "examples/animations/AuthorizationStateWaitRegistration.tgs";
 
-    let animation = rlt::Animation::from_filename(hand_animation_path);
+    let animation = tlt::Animation::from_filename(hand_animation_path);
     animation.set_halign(gtk::Align::Center);
     animation.set_loop(true);
     animation.play();

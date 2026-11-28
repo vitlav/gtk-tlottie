@@ -1,5 +1,5 @@
 use gtk::gio;
-use gtk_rlottie::backend::Renderer;
+use gtk_tlottie::backend::Renderer;
 
 /// Renders a frame of a Telegram sticker (.tgs) with the system renderer.
 #[test]

@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use gtk::gio;
-use gtk_rlottie::backend::Renderer;
+use gtk_tlottie::backend::Renderer;
 
 /// Renders all frames of the files from `BENCH_FILES` (colon-separated) and
 /// prints the time per frame. Writes the middle frame to `BENCH_OUT`.

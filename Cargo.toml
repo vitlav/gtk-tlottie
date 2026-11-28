@@ -1,10 +1,11 @@
 [package]
-name = "gtk-rlottie"
+name = "gtk-tlottie"
 version = "0.10.0"
 edition = "2021"
 description = "GTK widget that renders Lottie animations and Telegram stickers using tlottie"
 license = "GPL-3.0-or-later"
 publish = false
+repository = "https://github.com/vitlav/gtk-tlottie"
 build = "build.rs"
 
 [features]

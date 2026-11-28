@@ -8,7 +8,7 @@
  */
 use gtk::gio;
 use gtk::prelude::*;
-use gtk_rlottie as rlt; // I suggest to rename this package in dependencies
+use gtk_tlottie as tlt;
 
 const APP_ID: &str = "com.github.yuraiz.RltHello";
 
@@ -19,10 +19,10 @@ fn main() {
 }
 
 fn build_ui(app: &gtk::Application) {
-    fn create_animation() -> rlt::Animation {
+    fn create_animation() -> tlt::Animation {
         let hand_animation_path = "examples/animations/AuthorizationStateWaitRegistration.tgs";
 
-        let animation = rlt::Animation::from_filename(hand_animation_path);
+        let animation = tlt::Animation::from_filename(hand_animation_path);
         animation.set_halign(gtk::Align::Center);
         animation.set_loop(true);
         animation.set_use_cache(false);
@@ -118,7 +118,7 @@ mod fixed_size {
         use super::*;
 
         #[derive(Default)]
-        pub struct FixedSizeBin(pub(super) OnceCell<rlt::Animation>);
+        pub struct FixedSizeBin(pub(super) OnceCell<tlt::Animation>);
 
         #[glib::object_subclass]
         impl ObjectSubclass for FixedSizeBin {
@@ -159,7 +159,7 @@ mod fixed_size {
     }
 
     impl FixedSizeBin {
-        pub fn new(animation: rlt::Animation) -> Self {
+        pub fn new(animation: tlt::Animation) -> Self {
             let obj: Self = Object::new();
             animation.set_parent(&obj);
             obj.imp().0.set(animation).unwrap();

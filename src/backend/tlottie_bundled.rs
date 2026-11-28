@@ -45,7 +45,7 @@ impl Renderer {
             height as u32,
             options,
         ) {
-            glib::g_warning!("gtk-rlottie", "tlottie render failed: {err:?}");
+            glib::g_warning!("gtk-tlottie", "tlottie render failed: {err:?}");
         }
 
         Frame {

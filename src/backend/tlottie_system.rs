@@ -96,7 +96,7 @@ impl Renderer {
             )
         };
         if status != 0 {
-            glib::g_warning!("gtk-rlottie", "tlottie_render failed: {status}");
+            glib::g_warning!("gtk-tlottie", "tlottie_render failed: {status}");
         }
 
         Frame {

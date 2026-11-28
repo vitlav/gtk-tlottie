@@ -4,7 +4,7 @@
  * You can check grid_view example for better performance
  */
 use gtk::prelude::*;
-use gtk_rlottie as rlt; // I suggest to rename this package in dependencies
+use gtk_tlottie as tlt;
 
 const APP_ID: &str = "com.github.yuraiz.RltHello";
 
@@ -15,10 +15,10 @@ fn main() {
 }
 
 fn build_ui(app: &gtk::Application) {
-    fn create_animation() -> rlt::Animation {
+    fn create_animation() -> tlt::Animation {
         let hand_animation_path = "examples/animations/AuthorizationStateWaitRegistration.tgs";
 
-        let animation = rlt::Animation::from_filename(hand_animation_path);
+        let animation = tlt::Animation::from_filename(hand_animation_path);
         animation.set_halign(gtk::Align::Center);
         animation.set_loop(true);
         animation.set_height_request(50);
