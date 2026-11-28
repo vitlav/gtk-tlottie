@@ -5,9 +5,20 @@ edition = "2021"
 description = "GTK widget that renders Lottie animations and Telegram stickers using rlottie"
 license = "GPL-3.0-or-later"
 publish = false
+build = "build.rs"
+
+[features]
+# system libtlottie (the renderer of Telegram Desktop), found via pkg-config
+default = ["backend-tlottie"]
+backend-tlottie = []
+# system librlottie (desktop-app/rlottie), found via pkg-config
+backend-rlottie = ["dep:rlottie"]
 
 [dependencies]
 async-channel = "2"
 flate2 = "1"
 gtk = { version = "0.10", package = "gtk4" }
-rlottie = { version = "0.5", default-features = false }
+rlottie = { version = "0.5", default-features = false, optional = true }
+
+[build-dependencies]
+pkg-config = "0.3"

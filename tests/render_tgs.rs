@@ -1,22 +1,20 @@
-use std::io::Read;
+use gtk::gio;
+use gtk_rlottie::backend::Renderer;
 
-use flate2::read::GzDecoder;
-
-/// Renders a frame of a Telegram sticker (.tgs) with the system rlottie.
+/// Renders a frame of a Telegram sticker (.tgs) with the system renderer.
 #[test]
 fn render_tgs() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/examples/animations/AuthorizationStateWaitRegistration.tgs"
     );
-    let data = std::fs::read(path).unwrap();
-    let mut json = String::new();
-    GzDecoder::new(&*data).read_to_string(&mut json).unwrap();
+    let file = gio::File::for_path(path);
 
-    let mut animation = rlottie::Animation::from_data(json, "render_tgs", "").unwrap();
-    assert!(animation.totalframe() > 1);
+    let (mut renderer, info) = Renderer::open(&file);
+    assert!(info.totalframe > 1);
+    assert!(info.default_size.0 > 0 && info.default_size.1 > 0);
 
-    let mut surface = rlottie::Surface::new(rlottie::Size::new(128, 128));
-    animation.render(animation.totalframe() / 2, &mut surface);
-    assert!(surface.data().iter().any(|px| px.a != 0));
+    let frame = renderer.render(info.totalframe / 2, 128, 128);
+    assert_eq!(frame.bytes.len(), 128 * 128 * 4);
+    assert!(frame.bytes.chunks_exact(4).any(|px| px[3] != 0));
 }

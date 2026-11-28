@@ -1,16 +1,19 @@
 use std::cell::Cell;
 use std::cell::RefCell;
-use std::io::Read;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use flate2::read::GzDecoder;
 use glib::clone;
 use gtk::gdk;
 use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
+
+#[doc(hidden)]
+pub mod backend;
+
+use backend::{Frame, Info as AnimationInfo};
 
 #[derive(Debug)]
 struct RenderInfo {
@@ -337,12 +340,6 @@ impl Animation {
     }
 
     pub fn open(&self, file: gio::File) {
-        struct AnimationInfo {
-            totalframe: usize,
-            default_size: (i32, i32),
-            frame_delay: Duration,
-        }
-
         let (sender, receiver) = async_channel::unbounded::<AnimationInfo>();
 
         glib::spawn_future_local(clone!(
@@ -380,36 +377,7 @@ impl Animation {
         self.imp().render_sender.replace(Some(render_sender));
 
         std::thread::spawn(move || {
-            let path = file.path().expect("file not found");
-
-            let cache_key = path.file_name().unwrap().to_str().unwrap().to_owned();
-
-            let mut animation = {
-                match rlottie::Animation::from_file(path) {
-                    Some(animation) => animation,
-                    _ => {
-                        let data = file.load_contents(gio::Cancellable::NONE).unwrap().0;
-
-                        let mut gz = GzDecoder::new(&*data);
-                        let mut buf = String::new();
-
-                        if gz.read_to_string(&mut buf).is_ok() {
-                            rlottie::Animation::from_data(buf, cache_key, "")
-                                .expect("LottieAnimationPaintable: unsupporded file type")
-                        } else {
-                            unimplemented!("LottieAnimationPaintable: unsupporded file type")
-                        }
-                    }
-                }
-            };
-
-            let size = animation.size();
-
-            let animation_info = AnimationInfo {
-                frame_delay: Duration::from_secs_f64(1.0 / animation.framerate()),
-                totalframe: animation.totalframe(),
-                default_size: (size.width as i32, size.height as i32),
-            };
+            let (mut renderer, animation_info) = backend::Renderer::open(&file);
 
             glib::spawn_future(clone!(
                 #[strong]
@@ -427,20 +395,10 @@ impl Animation {
                     sender,
                 } = render_info;
 
-                let size = rlottie::Size::new(width as usize, height as usize);
-                let mut surface = rlottie::Surface::new(size);
+                let Frame { bytes, format } = renderer.render(frame_num, width, height);
 
-                animation.render(frame_num, &mut surface);
-
-                let data = glib::Bytes::from_owned(surface);
-
-                let texture = gdk::MemoryTexture::new(
-                    width,
-                    height,
-                    gdk::MemoryFormat::B8g8r8a8,
-                    &data,
-                    width as usize * 4,
-                );
+                let texture =
+                    gdk::MemoryTexture::new(width, height, format, &bytes, width as usize * 4);
 
                 glib::spawn_future(clone!(
                     #[strong]
