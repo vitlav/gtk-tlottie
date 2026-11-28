@@ -113,7 +113,7 @@ mod fixed_size {
     use super::*;
 
     mod imp {
-        use gtk::glib::once_cell::sync::OnceCell;
+        use std::cell::OnceCell;
 
         use super::*;
 
@@ -154,7 +154,8 @@ mod fixed_size {
 
     glib::wrapper! {
         pub struct FixedSizeBin(ObjectSubclass<imp::FixedSizeBin>)
-            @extends gtk::Widget;
+            @extends gtk::Widget,
+            @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
     }
 
     impl FixedSizeBin {
