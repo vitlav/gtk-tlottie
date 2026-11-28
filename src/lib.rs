@@ -147,7 +147,7 @@ mod imp {
 
             let cache = self.cache.borrow_mut();
 
-            if cache.len() == 0 {
+            if cache.is_empty() {
                 return;
             }
 
@@ -200,7 +200,7 @@ mod imp {
 
             let mut cache = self.cache.borrow_mut();
 
-            if cache.len() == 0 {
+            if cache.is_empty() {
                 return;
             }
 
@@ -454,7 +454,7 @@ impl Animation {
     /// Set to use the cache or not.
     ///
     /// By default animation have the cache
-    /// it uses ram to reduse cpu usage
+    /// it uses ram to reduce cpu usage
     ///
     /// and you can disable it when animation
     /// plays once and don't need a cache
