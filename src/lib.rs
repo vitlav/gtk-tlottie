@@ -238,7 +238,8 @@ mod imp {
 glib::wrapper! {
     /// Widget that displays vector lottie animation
     pub struct Animation(ObjectSubclass<imp::Animation>)
-        @extends gtk::Widget;
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
 impl Animation {
@@ -292,18 +293,22 @@ impl Animation {
             if ignore_cache || cache[frame_num].is_none() {
                 let (sender, receiver) = async_channel::unbounded::<(usize, gdk::MemoryTexture)>();
 
-                glib::spawn_future_local(clone!(@to-owned imp => async move {
-                    if let Ok((frame_num, texture)) = receiver.recv().await {
-                        if imp.cache_is_out_of_date.take() {
-                            imp.cache.replace(vec![None; imp.totalframe.get()]);
-                        }
+                glib::spawn_future_local(clone!(
+                    #[to_owned]
+                    imp,
+                    async move {
+                        if let Ok((frame_num, texture)) = receiver.recv().await {
+                            if imp.cache_is_out_of_date.take() {
+                                imp.cache.replace(vec![None; imp.totalframe.get()]);
+                            }
 
-                        let index = if imp.use_cache.get() { frame_num } else { 0 };
-                        imp.cache.borrow_mut()[index] = Some(texture);
-                        imp.obj().request_draw(index);
-                        imp.cache_dropped.set(false);
+                            let index = if imp.use_cache.get() { frame_num } else { 0 };
+                            imp.cache.borrow_mut()[index] = Some(texture);
+                            imp.obj().request_draw(index);
+                            imp.cache_dropped.set(false);
+                        }
                     }
-                }));
+                ));
 
                 if let Some(ref render_sender) = *imp.render_sender.borrow() {
                     let (width, height) = imp.size.get();
@@ -340,28 +345,35 @@ impl Animation {
 
         let (sender, receiver) = async_channel::unbounded::<AnimationInfo>();
 
-        glib::spawn_future_local(clone!(@weak self as obj => async move {
-            if let Ok(animation_info) = receiver.recv().await {
-                let imp = obj.imp();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = obj)]
+            self,
+            async move {
+                if let Ok(animation_info) = receiver.recv().await {
+                    let imp = obj.imp();
 
-                let AnimationInfo { totalframe, default_size, frame_delay} = animation_info;
+                    let AnimationInfo {
+                        totalframe,
+                        default_size,
+                        frame_delay,
+                    } = animation_info;
 
-                imp.frame_num.set(0);
-                imp.frame_delay.set(frame_delay);
-                imp.totalframe.set(totalframe);
+                    imp.frame_num.set(0);
+                    imp.frame_delay.set(frame_delay);
+                    imp.totalframe.set(totalframe);
 
-                let (width, height) = default_size;
-                imp.size.set((width as f64, height as f64));
-                imp.default_size
-                    .set(default_size);
+                    let (width, height) = default_size;
+                    imp.size.set((width as f64, height as f64));
+                    imp.default_size.set(default_size);
 
-                imp.cache.replace(vec![None; totalframe]);
-                imp.cache_dropped.set(true);
+                    imp.cache.replace(vec![None; totalframe]);
+                    imp.cache_dropped.set(true);
 
-                imp.obj().setup_frame(0);
-                imp.obj().add_tick_callback(Self::tick);
+                    imp.obj().setup_frame(0);
+                    imp.obj().add_tick_callback(Self::tick);
+                }
             }
-        }));
+        ));
 
         let (render_sender, render_receiver) = std::sync::mpsc::channel::<RenderInfo>();
 
@@ -399,9 +411,13 @@ impl Animation {
                 default_size: (size.width as i32, size.height as i32),
             };
 
-            glib::spawn_future(clone!(#[strong] sender, async move {
-                _ = sender.send(animation_info).await;
-            }));
+            glib::spawn_future(clone!(
+                #[strong]
+                sender,
+                async move {
+                    _ = sender.send(animation_info).await;
+                }
+            ));
 
             while let Ok(render_info) = render_receiver.recv() {
                 let RenderInfo {
@@ -426,9 +442,13 @@ impl Animation {
                     width as usize * 4,
                 );
 
-                glib::spawn_future(clone!(@strong sender => async move {
-                    _ = sender.send((frame_num, texture)).await;
-                }));
+                glib::spawn_future(clone!(
+                    #[strong]
+                    sender,
+                    async move {
+                        _ = sender.send((frame_num, texture)).await;
+                    }
+                ));
             }
         });
     }
