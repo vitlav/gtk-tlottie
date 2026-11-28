@@ -8,16 +8,23 @@ publish = false
 build = "build.rs"
 
 [features]
-# system libtlottie (the renderer of Telegram Desktop), found via pkg-config
+# Rendering backend, see README.md. Use default-features = false to pick another one.
 default = ["backend-tlottie"]
+# system libtlottie (the renderer of Telegram Desktop), found via pkg-config
 backend-tlottie = []
+# tlottie Rust crate linked statically (no system library)
+backend-tlottie-bundled = ["dep:tlottie"]
 # system librlottie (desktop-app/rlottie), found via pkg-config
 backend-rlottie = ["dep:rlottie"]
+# rlottie built from the sources downloaded at build time (Samsung / Telegram fork)
+backend-rlottie-vendored = ["dep:rlottie", "rlottie/vendor-samsung"]
+backend-rlottie-vendored-telegram = ["dep:rlottie", "rlottie/vendor-telegram"]
 
 [dependencies]
 async-channel = "2"
 flate2 = "1"
 gtk = { version = "0.10", package = "gtk4" }
+tlottie = { git = "https://github.com/dkaraush/tlottie", tag = "v1.0.6", default-features = false, features = ["cpu", "std"], optional = true }
 rlottie = { version = "0.5", default-features = false, optional = true }
 
 [build-dependencies]

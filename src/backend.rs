@@ -1,6 +1,6 @@
 //! Lottie rendering backends: system `libtlottie` (the renderer of Telegram
-//! Desktop, feature `backend-tlottie`) or system `librlottie`
-//! (feature `backend-rlottie`).
+//! Desktop, `backend-tlottie`), the `tlottie` crate built into the binary
+//! (`backend-tlottie-bundled`) or `rlottie` (`backend-rlottie*`).
 
 use std::io::Read;
 use std::time::Duration;
@@ -11,17 +11,44 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 
-#[cfg(not(any(feature = "backend-tlottie", feature = "backend-rlottie")))]
-compile_error!("enable one of the features: backend-tlottie, backend-rlottie");
+#[cfg(not(any(
+    feature = "backend-tlottie",
+    feature = "backend-tlottie-bundled",
+    feature = "backend-rlottie",
+    feature = "backend-rlottie-vendored",
+    feature = "backend-rlottie-vendored-telegram"
+)))]
+compile_error!("enable one of the backend-* features, see README.md");
 
+// Features are additive, so if several are enabled the first one wins:
+// system tlottie, bundled tlottie, rlottie (system or vendored).
 #[cfg(feature = "backend-tlottie")]
-mod tlottie;
+mod tlottie_system;
 #[cfg(feature = "backend-tlottie")]
-pub use tlottie::Renderer;
+pub use tlottie_system::Renderer;
 
-#[cfg(all(feature = "backend-rlottie", not(feature = "backend-tlottie")))]
+#[cfg(all(feature = "backend-tlottie-bundled", not(feature = "backend-tlottie")))]
+mod tlottie_bundled;
+#[cfg(all(feature = "backend-tlottie-bundled", not(feature = "backend-tlottie")))]
+pub use tlottie_bundled::Renderer;
+
+#[cfg(all(
+    any(
+        feature = "backend-rlottie",
+        feature = "backend-rlottie-vendored",
+        feature = "backend-rlottie-vendored-telegram"
+    ),
+    not(any(feature = "backend-tlottie", feature = "backend-tlottie-bundled"))
+))]
 mod rlottie;
-#[cfg(all(feature = "backend-rlottie", not(feature = "backend-tlottie")))]
+#[cfg(all(
+    any(
+        feature = "backend-rlottie",
+        feature = "backend-rlottie-vendored",
+        feature = "backend-rlottie-vendored-telegram"
+    ),
+    not(any(feature = "backend-tlottie", feature = "backend-tlottie-bundled"))
+))]
 pub use self::rlottie::Renderer;
 
 /// Parameters of a loaded animation.
