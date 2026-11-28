@@ -10,4 +10,4 @@ publish = false
 async-channel = "2"
 flate2 = "1"
 gtk = { version = "0.10", package = "gtk4" }
-rlottie = "0.5"
+rlottie = { version = "0.5", default-features = false }
