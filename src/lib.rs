@@ -364,6 +364,12 @@ impl Animation {
                     let width = (width * scale_factor) as i32;
                     let height = (height * scale_factor) as i32;
 
+                    // A widget of zero width or height has nothing to render,
+                    // and gdk::MemoryTexture rejects an empty image.
+                    if width <= 0 || height <= 0 {
+                        return;
+                    }
+
                     let render_info = RenderInfo {
                         frame_num,
                         width,
