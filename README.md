@@ -23,6 +23,13 @@ Distribution packages use `backend-tlottie`; Flatpak or a single-file binary use
 
 Example: `cargo build --no-default-features --features backend-tlottie-bundled`.
 
+Animated emoji can be drawn with a skin tone, as in Telegram Desktop:
+`Animation::set_skin_tone(SkinTone::from_modifier('\u{1F3FD}'))` takes the
+colors from the `fitz` table of the animation. `Animation::set_color_replacements()`
+replaces exact `0xRRGGBB` colors. Both backends support them; set them right
+after creating the widget, a later change reparses the animation
+(`cargo run --example skin_tones`).
+
 Animations for examples are taken from the [Unigram repo](https://github.com/UnigramDev/Unigram/tree/develop/Unigram/Unigram/Assets/Animations)
 
 ## License
