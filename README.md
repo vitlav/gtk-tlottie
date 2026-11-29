@@ -4,6 +4,8 @@ gtk Widget that renders lottie animations and telegram stickers using tlottie
 
 use `cargo run --example hello` to run example
 
+Built on gtk-rs 0.11 (gtk4 0.11, glib 0.22); requires GTK >= 4.10 and Rust >= 1.92.
+
 This is a fork of <https://github.com/paper-plane-developers/gtk-rlottie-rs>
 (last upstream release v0.9.0) that switched from rlottie to tlottie.
 
