@@ -6,11 +6,17 @@ use gtk::gdk;
 use gtk::gio;
 use gtk::glib;
 
-use super::{Frame, Info};
+use super::{Frame, Info, Options};
 
 #[repr(C)]
 struct TLottieInstance {
     _private: [u8; 0],
+}
+
+#[repr(C)]
+struct TLottieColorReplacement {
+    source_color: u32,
+    target_color: u32,
 }
 
 const TLOTTIE_FITZ_NONE: u32 = 0;
@@ -23,7 +29,7 @@ extern "C" {
         fitz_modifier: u32,
         replacements: *const std::ffi::c_void,
         replacements_len: usize,
-        color_replacements: *const std::ffi::c_void,
+        color_replacements: *const TLottieColorReplacement,
         color_replacements_len: usize,
         channel_order: u32,
     ) -> *mut TLottieInstance;
@@ -47,19 +53,40 @@ pub struct Renderer(*mut TLottieInstance);
 
 impl Renderer {
     pub fn open(file: &gio::File) -> (Self, Info) {
+        Self::open_with_options(file, &Options::default())
+    }
+
+    pub fn open_with_options(file: &gio::File, options: &Options) -> (Self, Info) {
         let json = super::load_json(file);
 
-        // SAFETY: the pointer and length describe the live `json` buffer;
-        // no replacements are passed.
+        // TLOTTIE_FITZ_TYPE_12..TLOTTIE_FITZ_TYPE_6 are 1..5, as SkinTone.
+        let fitz = options
+            .skin_tone
+            .map_or(TLOTTIE_FITZ_NONE, |tone| tone as u32);
+        let colors: Vec<_> = options
+            .color_replacements
+            .iter()
+            .map(|&(source_color, target_color)| TLottieColorReplacement {
+                source_color,
+                target_color,
+            })
+            .collect();
+
+        // SAFETY: the pointers and lengths describe the live `json` and
+        // `colors` buffers; no layer replacements are passed.
         let ptr = unsafe {
             tlottie_new_with_options(
                 json.as_ptr(),
                 json.len(),
-                TLOTTIE_FITZ_NONE,
+                fitz,
                 std::ptr::null(),
                 0,
-                std::ptr::null(),
-                0,
+                if colors.is_empty() {
+                    std::ptr::null()
+                } else {
+                    colors.as_ptr()
+                },
+                colors.len(),
                 TLOTTIE_CHANNEL_BGRA,
             )
         };

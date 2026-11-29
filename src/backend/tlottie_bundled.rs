@@ -6,15 +6,33 @@ use gtk::gdk;
 use gtk::gio;
 use gtk::glib;
 
-use super::{Frame, Info};
+use super::{Frame, Info, Options};
+use crate::SkinTone;
 
 pub struct Renderer(tlottie::CPURenderer);
 
 impl Renderer {
     pub fn open(file: &gio::File) -> (Self, Info) {
+        Self::open_with_options(file, &Options::default())
+    }
+
+    pub fn open_with_options(file: &gio::File, options: &Options) -> (Self, Info) {
         let json = super::load_json(file);
 
         let options = tlottie::ParseOptions {
+            fitz_modifier: options
+                .skin_tone
+                .map_or(tlottie::FitzModifier::None, fitz_modifier),
+            source_color_replacements: options
+                .color_replacements
+                .iter()
+                .map(
+                    |&(source_color, target_color)| tlottie::SourceColorReplacement {
+                        source_color,
+                        target_color,
+                    },
+                )
+                .collect(),
             channel_order: tlottie::ChannelOrder::Bgra,
             ..Default::default()
         };
@@ -52,6 +70,16 @@ impl Renderer {
             bytes: glib::Bytes::from_owned(U32Pixels(pixels)),
             format: gdk::MemoryFormat::B8g8r8a8Premultiplied,
         }
+    }
+}
+
+fn fitz_modifier(tone: SkinTone) -> tlottie::FitzModifier {
+    match tone {
+        SkinTone::Type12 => tlottie::FitzModifier::Type12,
+        SkinTone::Type3 => tlottie::FitzModifier::Type3,
+        SkinTone::Type4 => tlottie::FitzModifier::Type4,
+        SkinTone::Type5 => tlottie::FitzModifier::Type5,
+        SkinTone::Type6 => tlottie::FitzModifier::Type6,
     }
 }
 

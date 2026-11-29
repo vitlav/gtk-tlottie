@@ -13,7 +13,41 @@ use gtk::subclass::prelude::*;
 #[doc(hidden)]
 pub mod backend;
 
-use backend::{Frame, Info as AnimationInfo};
+use backend::{Frame, Info as AnimationInfo, Options};
+
+/// Skin tone of an animated emoji, as the emoji modifiers
+/// U+1F3FB..U+1F3FF (Fitzpatrick types 1-2, 3, 4, 5 and 6).
+///
+/// The colors come from the `fitz` table of the animation itself, as in
+/// Telegram Desktop; an animation without the table is drawn unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u32)]
+pub enum SkinTone {
+    /// U+1F3FB, Fitzpatrick types 1 and 2.
+    Type12 = 1,
+    /// U+1F3FC, Fitzpatrick type 3.
+    Type3,
+    /// U+1F3FD, Fitzpatrick type 4.
+    Type4,
+    /// U+1F3FE, Fitzpatrick type 5.
+    Type5,
+    /// U+1F3FF, Fitzpatrick type 6.
+    Type6,
+}
+
+impl SkinTone {
+    /// Returns the skin tone of an emoji modifier U+1F3FB..U+1F3FF.
+    pub fn from_modifier(modifier: char) -> Option<Self> {
+        match modifier {
+            '\u{1F3FB}' => Some(Self::Type12),
+            '\u{1F3FC}' => Some(Self::Type3),
+            '\u{1F3FD}' => Some(Self::Type4),
+            '\u{1F3FE}' => Some(Self::Type5),
+            '\u{1F3FF}' => Some(Self::Type6),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Debug)]
 struct RenderInfo {
@@ -40,6 +74,13 @@ mod imp {
         pub(super) cache_dropped: Cell<bool>,
         pub(super) default_size: Cell<(i32, i32)>,
         pub(super) size: Cell<(f64, f64)>,
+
+        pub(super) file: RefCell<Option<gio::File>>,
+        pub(super) options: RefCell<Options>,
+        // Bumped on every reload; frames of an older renderer are dropped.
+        pub(super) generation: Cell<u64>,
+        pub(super) start_pending: Cell<bool>,
+        pub(super) tick_added: Cell<bool>,
 
         // fields for properties
         pub(super) loop_: Cell<bool>,
@@ -295,12 +336,16 @@ impl Animation {
         if let Ok(cache) = imp.cache.try_borrow() {
             if ignore_cache || cache[frame_num].is_none() {
                 let (sender, receiver) = async_channel::unbounded::<(usize, gdk::MemoryTexture)>();
+                let generation = imp.generation.get();
 
                 glib::spawn_future_local(clone!(
                     #[to_owned]
                     imp,
                     async move {
                         if let Ok((frame_num, texture)) = receiver.recv().await {
+                            if imp.generation.get() != generation {
+                                return;
+                            }
                             if imp.cache_is_out_of_date.take() {
                                 imp.cache.replace(vec![None; imp.totalframe.get()]);
                             }
@@ -340,6 +385,37 @@ impl Animation {
     }
 
     pub fn open(&self, file: gio::File) {
+        self.imp().file.replace(Some(file));
+        self.reload();
+    }
+
+    /// Drops the current renderer and schedules loading of the file with the
+    /// current options. Calls in one main loop iteration parse it once.
+    fn reload(&self) {
+        let imp = self.imp();
+        imp.generation.set(imp.generation.get() + 1);
+        // The render thread of the previous renderer ends with its channel.
+        imp.render_sender.replace(None);
+
+        if imp.start_pending.replace(true) {
+            return;
+        }
+        glib::idle_add_local_once(clone!(
+            #[weak(rename_to = obj)]
+            self,
+            move || obj.start()
+        ));
+    }
+
+    fn start(&self) {
+        let imp = self.imp();
+        imp.start_pending.set(false);
+        let Some(file) = imp.file.borrow().clone() else {
+            return;
+        };
+        let options = imp.options.borrow().clone();
+        let generation = imp.generation.get();
+
         let (sender, receiver) = async_channel::unbounded::<AnimationInfo>();
 
         glib::spawn_future_local(clone!(
@@ -348,6 +424,9 @@ impl Animation {
             async move {
                 if let Ok(animation_info) = receiver.recv().await {
                     let imp = obj.imp();
+                    if imp.generation.get() != generation {
+                        return;
+                    }
 
                     let AnimationInfo {
                         totalframe,
@@ -367,7 +446,9 @@ impl Animation {
                     imp.cache_dropped.set(true);
 
                     imp.obj().setup_frame(0);
-                    imp.obj().add_tick_callback(Self::tick);
+                    if !imp.tick_added.replace(true) {
+                        imp.obj().add_tick_callback(Self::tick);
+                    }
                 }
             }
         ));
@@ -377,7 +458,8 @@ impl Animation {
         self.imp().render_sender.replace(Some(render_sender));
 
         std::thread::spawn(move || {
-            let (mut renderer, animation_info) = backend::Renderer::open(&file);
+            let (mut renderer, animation_info) =
+                backend::Renderer::open_with_options(&file, &options);
 
             glib::spawn_future(clone!(
                 #[strong]
@@ -422,6 +504,46 @@ impl Animation {
     pub fn from_filename(path: &str) -> Self {
         let file = gio::File::for_path(path);
         Self::from_file(&file)
+    }
+
+    /// Returns the skin tone the animation is drawn with.
+    pub fn skin_tone(&self) -> Option<SkinTone> {
+        self.imp().options.borrow().skin_tone
+    }
+
+    /// Draws an animated emoji with the given skin tone (`None`: as is).
+    ///
+    /// Reloads an opened animation; set it right after creating the widget
+    /// to parse the file only once.
+    pub fn set_skin_tone(&self, skin_tone: Option<SkinTone>) {
+        self.update_options(|options| options.skin_tone = skin_tone);
+    }
+
+    /// Returns the color replacements, see [`Self::set_color_replacements`].
+    pub fn color_replacements(&self) -> Vec<(u32, u32)> {
+        self.imp().options.borrow().color_replacements.clone()
+    }
+
+    /// Replaces colors of fills, strokes, gradients and solid layers:
+    /// each pair is a source and a target `0xRRGGBB` color, matched exactly;
+    /// the alpha of the animation is kept. Applied after the skin tone.
+    ///
+    /// Reloads an opened animation, as [`Self::set_skin_tone`].
+    pub fn set_color_replacements(&self, replacements: &[(u32, u32)]) {
+        self.update_options(|options| options.color_replacements = replacements.to_vec());
+    }
+
+    fn update_options(&self, update: impl FnOnce(&mut Options)) {
+        let imp = self.imp();
+        let mut options = imp.options.borrow().clone();
+        update(&mut options);
+        if *imp.options.borrow() == options {
+            return;
+        }
+        imp.options.replace(options);
+        if imp.file.borrow().is_some() {
+            self.reload();
+        }
     }
 
     /// Return whether the animation is currently using cache.

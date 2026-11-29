@@ -25,6 +25,15 @@ mod tlottie_bundled;
 #[cfg(all(feature = "backend-tlottie-bundled", not(feature = "backend-tlottie")))]
 pub use tlottie_bundled::Renderer;
 
+/// Parse-time customization of an animation.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    /// Skin tone taken from the `fitz` table of the animation.
+    pub skin_tone: Option<crate::SkinTone>,
+    /// Pairs of `0xRRGGBB` colors: source and target.
+    pub color_replacements: Vec<(u32, u32)>,
+}
+
 /// Parameters of a loaded animation.
 pub struct Info {
     pub frame_delay: Duration,
