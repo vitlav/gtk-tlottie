@@ -16,5 +16,5 @@ fn render_tgs() {
 
     let frame = renderer.render(info.totalframe / 2, 128, 128);
     assert_eq!(frame.bytes.len(), 128 * 128 * 4);
-    assert!(frame.bytes.chunks_exact(4).any(|px| px[3] != 0));
+    assert!(frame.bytes.as_chunks::<4>().0.iter().any(|px| px[3] != 0));
 }
