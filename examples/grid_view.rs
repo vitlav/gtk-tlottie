@@ -44,7 +44,10 @@ fn build_ui(app: &gtk::Application) {
     factory.connect_setup(|_factory, list_item| {
         let animation = create_animation();
         let animation = fixed_size::FixedSizeBin::new(animation);
-        list_item.set_child(Some(&animation));
+        list_item
+            .downcast_ref::<gtk::ListItem>()
+            .expect("needs to be a ListItem")
+            .set_child(Some(&animation));
     });
 
     factory.connect_bind(|_, _| {});
